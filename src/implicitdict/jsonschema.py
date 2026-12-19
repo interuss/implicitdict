@@ -215,9 +215,28 @@ def _schema_for(
 
 
 def _field_docs_for(t: type[ImplicitDict]) -> dict[str, str]:
+    # Match the field precedence used by get_type_hints.
+    result: dict[str, str] = {}
+    for base in reversed(t.__mro__):
+        if base in ImplicitDict.__mro__:
+            continue
+        # A redeclaration without a description must not pick up stale docs.
+        for field in inspect.get_annotations(base):
+            result.pop(field, None)
+        try:
+            src = inspect.getsource(base)
+        except (OSError, TypeError):
+            if base is t:
+                raise
+            # Built-in and dynamically created ancestors might not have source.
+            continue
+        result.update(_field_docs_from_source(src))
+    return result
+
+
+def _field_docs_from_source(src: str) -> dict[str, str]:
     # Curse Guido for rejecting PEP224!  Fine, we'll do it ourselves.
     result = {}
-    src = inspect.getsource(t)
     doc_pattern = r"\n([ \t]+)([_a-zA-Z][_a-zA-Z0-9]*)(?:: [^\n]+)?\n\1(?:\"\"\"|''')((?:.|\s)*?)(?:\"\"\"|''')"
     for m in re.finditer(doc_pattern, src):
         indent = m.group(1)
