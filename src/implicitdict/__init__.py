@@ -9,6 +9,7 @@ from typing import (  # pyright:ignore[reportDeprecated]
     Literal,
     Optional,
     Self,
+    TypeVar,
     Union,
     get_args,
     get_origin,
@@ -21,6 +22,7 @@ import pytimeparse2
 _DICT_FIELDS = set(dir({}))
 _KEY_FIELDS_INFO = "_fields_info"
 _PARSING_ERRORS = (ValueError, TypeError)
+_ParseType = TypeVar("_ParseType")
 
 
 @functools.cache
@@ -109,7 +111,7 @@ class ImplicitDict(dict):
     """
 
     @classmethod
-    def parse(cls, source: dict, parse_type: type):
+    def parse(cls, source: dict, parse_type: type[_ParseType]) -> _ParseType:
         if not isinstance(source, dict):
             raise ValueError(
                 f"Expected to find dictionary data to populate {parse_type.__name__} object but instead found {type(source).__name__} type"
