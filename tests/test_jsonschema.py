@@ -158,6 +158,55 @@ def test_inherited_field_docstrings():
     assert set(schema["required"]) == {"inherited_field", "own_field", "redeclared_field"}
 
 
+def test_inherited_field_docstrings_ignore_nested_class_fields():
+    class Base(ImplicitDict):
+        status: str
+        """The outer status."""
+
+        class Nested(ImplicitDict):
+            status: int
+            """The nested status."""
+
+    class Child(Base):
+        pass
+
+    repo = {}
+    implicitdict.jsonschema.make_json_schema(Child, _resolver, repo)
+    props = repo[_resolver(Child).name]["properties"]
+
+    assert props["status"] == {"type": "string", "description": "The outer status."}
+
+
+def test_empty_inherited_field_docstring():
+    class Base(ImplicitDict):
+        status: str
+        """"""
+
+    class Child(Base):
+        pass
+
+    repo = {}
+    implicitdict.jsonschema.make_json_schema(Child, _resolver, repo)
+    props = repo[_resolver(Child).name]["properties"]
+
+    assert props["status"] == {"type": "string"}
+
+
+def test_untyped_default_override_clears_inherited_field_docstring():
+    class Base(ImplicitDict):
+        mode: str = "legacy"
+        """Defaults to legacy."""
+
+    class Child(Base):
+        mode = "modern"
+
+    repo = {}
+    implicitdict.jsonschema.make_json_schema(Child, _resolver, repo)
+    props = repo[_resolver(Child).name]["properties"]
+
+    assert props["mode"] == {"type": "string"}
+
+
 def test_optional():
     for data in OptionalData.example_values().values():
         _verify_schema_validation(data, OptionalData)
