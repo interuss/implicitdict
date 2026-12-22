@@ -60,6 +60,7 @@ def test_nominal():
     assert "long_tuple" in s
     decoded = ImplicitDict.parse(json.loads(s), WithTuples)
     assert decoded == data
+    assert decoded.times is not None
     assert decoded.times[0].datetime
     assert decoded.times[1].timedelta
 
