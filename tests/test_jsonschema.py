@@ -114,6 +114,99 @@ def test_inheritance():
     assert "special_complex_list" in props
 
 
+class _DocumentedBase(ImplicitDict):
+    inherited_field: str
+    """An inherited description."""
+
+    overridden_field: int
+    """The base description."""
+
+    redeclared_field: str
+    """Applies only to the original string field."""
+
+
+class _DocumentedLeft(_DocumentedBase):
+    inherited_field: str
+    """The left base description."""
+
+
+class _DocumentedRight(_DocumentedBase):
+    inherited_field: str
+    """The right base description."""
+
+
+class _DocumentedChild(_DocumentedLeft, _DocumentedRight):
+    overridden_field: int = 0
+    """The child description."""
+
+    own_field: bool
+    """A child-only description."""
+
+    redeclared_field: int  # pyright: ignore[reportIncompatibleVariableOverride]
+
+
+def test_inherited_field_docstrings():
+    repo = {}
+    implicitdict.jsonschema.make_json_schema(_DocumentedChild, _resolver, repo)
+    schema = repo[_resolver(_DocumentedChild).name]
+    props = schema["properties"]
+
+    assert props["inherited_field"] == {"type": "string", "description": "The left base description."}
+    assert props["overridden_field"] == {"type": "integer", "description": "The child description."}
+    assert props["own_field"] == {"type": "boolean", "description": "A child-only description."}
+    assert props["redeclared_field"] == {"type": "integer"}
+    assert set(schema["required"]) == {"inherited_field", "own_field", "redeclared_field"}
+
+
+def test_inherited_field_docstrings_ignore_nested_class_fields():
+    class Base(ImplicitDict):
+        status: str
+        """The outer status."""
+
+        class Nested(ImplicitDict):
+            status: int
+            """The nested status."""
+
+    class Child(Base):
+        pass
+
+    repo = {}
+    implicitdict.jsonschema.make_json_schema(Child, _resolver, repo)
+    props = repo[_resolver(Child).name]["properties"]
+
+    assert props["status"] == {"type": "string", "description": "The outer status."}
+
+
+def test_empty_inherited_field_docstring():
+    class Base(ImplicitDict):
+        status: str
+        """"""
+
+    class Child(Base):
+        pass
+
+    repo = {}
+    implicitdict.jsonschema.make_json_schema(Child, _resolver, repo)
+    props = repo[_resolver(Child).name]["properties"]
+
+    assert props["status"] == {"type": "string"}
+
+
+def test_untyped_default_override_clears_inherited_field_docstring():
+    class Base(ImplicitDict):
+        mode: str = "legacy"
+        """Defaults to legacy."""
+
+    class Child(Base):
+        mode = "modern"
+
+    repo = {}
+    implicitdict.jsonschema.make_json_schema(Child, _resolver, repo)
+    props = repo[_resolver(Child).name]["properties"]
+
+    assert props["mode"] == {"type": "string"}
+
+
 def test_optional():
     for data in OptionalData.example_values().values():
         _verify_schema_validation(data, OptionalData)
